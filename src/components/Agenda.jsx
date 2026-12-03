@@ -1,5 +1,3 @@
-// src/components/Agenda.jsx
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import CitaDetalleModal from './CitaDetalleModal';
@@ -27,7 +25,7 @@ const getCurrentLocalDateTimeMin = () => {
 
 export default function Agenda({ session, professionalId, profile: initialProfile }) {
   const [activeTab, setActiveTab] = useState('calendar');
-  const [calendarView, setCalendarView] = useState('day'); 
+  const [calendarView, setCalendarView] = useState('day');
 
   const [appointments, setAppointments] = useState([]);
   const [loadingAppts, setLoadingAppts] = useState(true);
@@ -36,7 +34,6 @@ export default function Agenda({ session, professionalId, profile: initialProfil
 
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState('create');
-  
   const [currentProfile, setCurrentProfile] = useState(initialProfile || null);
 
   const [currentAppt, setCurrentAppt] = useState({
@@ -49,7 +46,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     comuna: '',
     direccion: '',
     servicio: '',
-    notas: ''
+    notas: '',
   });
 
   const [patients, setPatients] = useState([]);
@@ -69,7 +66,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     interval_minutes: 0,
     valid_from: '',
     valid_until: '',
-    is_permanent_schedule: true
+    is_permanent_schedule: true,
   });
 
   const user = session?.user || null;
@@ -105,8 +102,6 @@ export default function Agenda({ session, professionalId, profile: initialProfil
   const openAppointmentDetail = (appointment) => setSelectedAppointment(appointment);
 
   const handleEditFromDetail = (appointment) => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    
     setCurrentAppt({
       id: appointment.id,
       patient_id: appointment.patient_id,
@@ -117,7 +112,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       comuna: appointment.comuna || '',
       direccion: appointment.direccion || '',
       servicio: appointment.servicio || '',
-      notas: appointment.notas || ''
+      notas: appointment.notas || '',
     });
     setPatientMode('existing');
     setModalMode('edit');
@@ -177,12 +172,18 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     setSelectedDate(formatLocalDateStr(newDate));
   };
 
+  const handleGoToday = () => {
+    const today = new Date();
+    setCurrentDateObj(today);
+    setSelectedDate(formatLocalDateStr(today));
+  };
+
   const generateTimeSlotsForSelectedDate = () => {
     if (!selectedDate) return [];
     const dateObj = new Date(selectedDate + 'T00:00:00');
     const dayOfWeek = dateObj.getDay();
 
-    const matchingAvailabilities = availability.filter(a => {
+    const matchingAvailabilities = availability.filter((a) => {
       if (a.day_of_week !== dayOfWeek) return false;
       if (a.is_permanent_schedule) return true;
       if (a.valid_from && selectedDate < a.valid_from) return false;
@@ -192,7 +193,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
 
     let slots = [];
 
-    matchingAvailabilities.forEach(a => {
+    matchingAvailabilities.forEach((a) => {
       const [sh, sm] = a.start_time.split(':').map(Number);
       const [eh, em] = a.end_time.split(':').map(Number);
 
@@ -208,26 +209,26 @@ export default function Agenda({ session, professionalId, profile: initialProfil
         const timeStr = `${h}:${m}`;
         const slotDateTime = `${selectedDate}T${timeStr}:00`;
 
-        const matchedAppt = appointments.find(app => {
+        const matchedAppt = appointments.find((app) => {
           if (app.status === 'cancelled' || app.status === 'cancelado') return false;
           return formatLocalDateTimeStr(new Date(app.start_time)) === `${selectedDate}T${timeStr}`;
         });
 
-        const isInsideAvailability = matchingAvailabilities.some(av => {
+        const isInsideAvailability = matchingAvailabilities.some((av) => {
           const t = timeStrToMinutes(timeStr);
           return t >= timeStrToMinutes(av.start_time) && t <= timeStrToMinutes(av.end_time);
         });
 
-        let isBlocked = !isInsideAvailability;
-        let blockReason = isBlocked ? 'Fuera de horario laboral' : '';
+        const isBlocked = !isInsideAvailability;
+        const blockReason = isBlocked ? 'Fuera de horario' : '';
 
-        if (!slots.some(s => s.time === timeStr)) {
+        if (!slots.some((s) => s.time === timeStr)) {
           slots.push({
             time: timeStr,
             dateTime: slotDateTime,
             appointment: matchedAppt || null,
             isBlocked,
-            blockReason
+            blockReason,
           });
         }
 
@@ -235,14 +236,14 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       }
     });
 
-    const dayAppointments = appointments.filter(app => {
+    const dayAppointments = appointments.filter((app) => {
       if (app.status === 'cancelled' || app.status === 'cancelado') return false;
       return formatLocalDateStr(new Date(app.start_time)) === selectedDate;
     });
 
-    dayAppointments.forEach(app => {
+    dayAppointments.forEach((app) => {
       const timeStr = formatLocalTimeStr(new Date(app.start_time));
-      const existingSlotIndex = slots.findIndex(s => s.time === timeStr);
+      const existingSlotIndex = slots.findIndex((s) => s.time === timeStr);
 
       if (existingSlotIndex >= 0) {
         if (!slots[existingSlotIndex].appointment) {
@@ -250,7 +251,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
             ...slots[existingSlotIndex],
             appointment: app,
             isBlocked: false,
-            blockReason: ''
+            blockReason: '',
           };
         }
       } else {
@@ -259,7 +260,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
           dateTime: `${selectedDate}T${timeStr}:00`,
           appointment: app,
           isBlocked: false,
-          blockReason: ''
+          blockReason: '',
         });
       }
     });
@@ -273,7 +274,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     const [dateStr, timeStr] = localDateTimeStr.split('T');
     const dayOfWeek = new Date(dateStr + 'T00:00:00').getDay();
 
-    const matchingAvail = availability.find(a => {
+    const matchingAvail = availability.find((a) => {
       if (a.day_of_week !== dayOfWeek) return false;
       const t = timeStrToMinutes(timeStr);
       if (!(t >= timeStrToMinutes(a.start_time) && t < timeStrToMinutes(a.end_time))) return false;
@@ -367,7 +368,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
         comuna: currentAppt.modalidad === 'domicilio' ? currentAppt.comuna : null,
         direccion: currentAppt.modalidad === 'domicilio' ? currentAppt.direccion.trim() : null,
         servicio: currentAppt.servicio,
-        notas: currentAppt.notas || ''
+        notas: currentAppt.notas || '',
       };
 
       let error;
@@ -420,7 +421,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     }
 
     for (const day of daysToInsert) {
-      const hasOverlap = availability.some(av => {
+      const hasOverlap = availability.some((av) => {
         if (av.day_of_week !== day) return false;
         return (
           timeStrToMinutes(newAvail.start_time) < timeStrToMinutes(av.end_time) &&
@@ -429,12 +430,12 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       });
 
       if (hasOverlap) {
-        alert(`Error: Ya tienes un turno registrado que se cruza o coincide para el día seleccionado.`);
+        alert('Error: Ya tienes un turno registrado que se cruza o coincide para el día seleccionado.');
         return;
       }
     }
 
-    const payloads = daysToInsert.map(day => ({
+    const payloads = daysToInsert.map((day) => ({
       professional_id: activeProfessionalId,
       day_of_week: day,
       start_time: newAvail.start_time,
@@ -443,7 +444,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       interval_minutes: Number(newAvail.interval_minutes || 0),
       valid_from: newAvail.is_permanent_schedule ? null : newAvail.valid_from,
       valid_until: newAvail.is_permanent_schedule ? null : newAvail.valid_until,
-      is_permanent_schedule: newAvail.is_permanent_schedule
+      is_permanent_schedule: newAvail.is_permanent_schedule,
     }));
 
     const { error } = await supabase.from('availability').insert(payloads);
@@ -452,7 +453,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       console.error(error);
     } else {
       loadAvailability(activeProfessionalId);
-      alert('¡Turno laboral añadido con éxito!');
+      alert('Turno laboral añadido con éxito.');
     }
   };
 
@@ -463,18 +464,16 @@ export default function Agenda({ session, professionalId, profile: initialProfil
 
   const getDaysInMonth = (year, month) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year, month) => {
-    let day = new Date(year, month, 1).getDay();
+    const day = new Date(year, month, 1).getDay();
     return day === 0 ? 6 : day - 1;
   };
 
   const openCreateModal = (prefillTime) => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     const targetTime = prefillTime || `${selectedDate}T09:00`;
-    
+
     let defaultModalidad = 'presencial';
     if (permitePresencial && !permiteDomicilio) defaultModalidad = 'presencial';
     else if (!permitePresencial && permiteDomicilio) defaultModalidad = 'domicilio';
-    else if (permitePresencial && permiteDomicilio) defaultModalidad = 'presencial';
 
     setCurrentAppt({
       id: '',
@@ -483,10 +482,10 @@ export default function Agenda({ session, professionalId, profile: initialProfil
       end_time: '',
       status: 'confirmed',
       modalidad: defaultModalidad,
-      comuna: defaultModalidad === 'domicilio' ? (comunasDisponibles[0] || '') : '',
+      comuna: defaultModalidad === 'domicilio' ? comunasDisponibles[0] || '' : '',
       direccion: '',
       servicio: serviciosDisponibles[0]?.nombre || '',
-      notas: ''
+      notas: '',
     });
     setPatientMode('existing');
     setNewPatientData({ full_name: '', phone: '', email: '' });
@@ -495,186 +494,239 @@ export default function Agenda({ session, professionalId, profile: initialProfil
   };
 
   return (
-    <div className="animate-fade-in-up space-y-5">
-      <div className="grid grid-cols-2 rounded-xl bg-slate-200/70 p-1 sm:inline-flex sm:w-auto">
+    <div className="space-y-4">
+      {/* Selector superior: Agenda vs Horarios */}
+      <div className="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1 sm:inline-flex sm:w-auto">
         <button
           onClick={() => setActiveTab('calendar')}
-          className={`rounded-lg px-4 py-2.5 text-center text-xs font-bold transition-colors cursor-pointer sm:text-sm ${
+          className={`rounded-xl px-4 py-2.5 text-center text-xs font-extrabold transition cursor-pointer sm:text-sm ${
             activeTab === 'calendar' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          📅 Vista de Agenda
+          Agenda
         </button>
         <button
           onClick={() => setActiveTab('config')}
-          className={`rounded-lg px-4 py-2.5 text-center text-xs font-bold transition-colors cursor-pointer sm:text-sm ${
+          className={`rounded-xl px-4 py-2.5 text-center text-xs font-extrabold transition cursor-pointer sm:text-sm ${
             activeTab === 'config' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          ⚙️ Horarios de Atención
+          Horarios de Atención
         </button>
       </div>
 
       {activeTab === 'calendar' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-6">
-          <div className="flex flex-col gap-3.5 border-b border-slate-100 pb-4 md:flex-row md:items-center md:justify-between">
+        <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs sm:p-6">
+          {/* Controles de fecha y vista */}
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-3.5 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center justify-between gap-2">
-              <button onClick={handlePrevPeriod} className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 hover:bg-slate-100 cursor-pointer transition">&larr;</button>
-              <h2 className="min-w-0 flex-1 truncate text-center text-sm font-extrabold capitalize text-slate-800 sm:text-base">
-                {calendarView === 'year'
-                  ? currentDateObj.getFullYear()
-                  : calendarView === 'month'
-                  ? currentDateObj.toLocaleString('es-ES', { month: 'long', year: 'numeric' })
-                  : `${getDayName(new Date(selectedDate + 'T00:00:00').getDay())} ${selectedDate.split('-').reverse().join('-')}`}
-              </h2>
-              <button onClick={handleNextPeriod} className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 hover:bg-slate-100 cursor-pointer transition">&rarr;</button>
+              <button
+                onClick={handlePrevPeriod}
+                aria-label="Anterior"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 hover:bg-slate-100 active:scale-95 cursor-pointer"
+              >
+                ←
+              </button>
+
+              <div className="min-w-0 flex-1 text-center">
+                <h2 className="truncate text-sm font-extrabold capitalize text-slate-900 sm:text-base">
+                  {calendarView === 'year'
+                    ? currentDateObj.getFullYear()
+                    : calendarView === 'month'
+                    ? currentDateObj.toLocaleString('es-ES', { month: 'long', year: 'numeric' })
+                    : `${getDayName(new Date(selectedDate + 'T00:00:00').getDay())} ${selectedDate.split('-').reverse().join('/')}`}
+                </h2>
+                {selectedDate !== getTodayLocalStr() && (
+                  <button
+                    onClick={handleGoToday}
+                    className="mt-0.5 text-[11px] font-bold text-sky-600 hover:underline cursor-pointer"
+                  >
+                    Ir a hoy
+                  </button>
+                )}
+              </div>
+
+              <button
+                onClick={handleNextPeriod}
+                aria-label="Siguiente"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 hover:bg-slate-100 active:scale-95 cursor-pointer"
+              >
+                →
+              </button>
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
               <div className="grid grid-cols-4 rounded-xl bg-slate-100 p-1">
-                <button onClick={() => setCalendarView('day')} className={`rounded-lg py-1.5 text-center text-xs font-bold transition cursor-pointer ${calendarView === 'day' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}>Día</button>
-                <button onClick={() => setCalendarView('week')} className={`rounded-lg py-1.5 text-center text-xs font-bold transition cursor-pointer ${calendarView === 'week' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}>Semana</button>
-                <button onClick={() => setCalendarView('month')} className={`rounded-lg py-1.5 text-center text-xs font-bold transition cursor-pointer ${calendarView === 'month' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}>Mes</button>
-                <button onClick={() => setCalendarView('year')} className={`rounded-lg py-1.5 text-center text-xs font-bold transition cursor-pointer ${calendarView === 'year' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}>Año</button>
+                {[
+                  { id: 'day', label: 'Día' },
+                  { id: 'week', label: 'Semana' },
+                  { id: 'month', label: 'Mes' },
+                  { id: 'year', label: 'Año' },
+                ].map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => setCalendarView(v.id)}
+                    className={`rounded-lg py-1.5 text-center text-xs font-bold transition cursor-pointer ${
+                      calendarView === v.id ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
               </div>
 
               <button
                 onClick={() => openCreateModal()}
-                className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-sky-700 cursor-pointer sm:w-auto sm:text-sm"
+                className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700 active:scale-[0.98] cursor-pointer sm:w-auto sm:text-sm"
               >
-                + Añadir Cita
+                + Nueva Cita
               </button>
             </div>
           </div>
 
           {calendarView === 'day' && (
-            <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <label className="text-xs font-bold text-slate-700">Seleccionar otra fecha:</label>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <label htmlFor="agenda-date-picker" className="text-xs font-bold text-slate-600">
+                Fecha:
+              </label>
               <input
+                id="agenda-date-picker"
                 type="date"
                 value={selectedDate}
                 onChange={(e) => {
+                  if (!e.target.value) return;
                   setSelectedDate(e.target.value);
                   setCurrentDateObj(new Date(e.target.value + 'T00:00:00'));
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold text-slate-800 sm:w-auto cursor-pointer"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-base font-semibold text-slate-800 sm:text-xs cursor-pointer"
               />
             </div>
           )}
 
           {loadingAppts ? (
-            <p className="py-8 text-center text-xs text-slate-500">Cargando citas...</p>
+            <div className="space-y-2 py-4">
+              <div className="h-14 w-full animate-pulse rounded-xl bg-slate-100" />
+              <div className="h-14 w-full animate-pulse rounded-xl bg-slate-100" />
+              <div className="h-14 w-full animate-pulse rounded-xl bg-slate-100" />
+            </div>
           ) : (
             <>
+              {/* VISTA DÍA */}
               {calendarView === 'day' && (
                 <div>
                   {timeSlots.length === 0 ? (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-xs font-semibold text-amber-800">
-                      No hay franjas horarias configuradas para este día (jornada cerrada por defecto).
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-6 text-center text-xs font-semibold text-amber-900">
+                      No hay horarios laborales configurados para este día.
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
-                        {timeSlots.map((slot, index) => (
-                          <div key={index} className="flex flex-col gap-2.5 p-3.5 transition hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
-                            <div className="font-mono text-sm font-bold text-slate-800 sm:w-20 sm:text-base">
-                              {slot.time}
+                    <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+                      {timeSlots.map((slot, index) => (
+                        <div key={index} className="p-2.5 sm:p-3.5">
+                          {slot.isBlocked ? (
+                            <div className="flex items-center justify-between gap-3 py-1">
+                              <span className="w-14 shrink-0 font-mono text-xs font-bold text-slate-400">
+                                {slot.time}
+                              </span>
+                              <span className="flex-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700">
+                                Bloqueado ({slot.blockReason})
+                              </span>
                             </div>
+                          ) : slot.appointment ? (
+                            <div className="flex items-stretch gap-2.5 sm:items-center sm:gap-3.5">
+                              <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-sky-600 py-2 font-mono text-xs font-black text-white">
+                                {slot.time}
+                              </div>
 
-                            <div className="min-w-0 flex-1">
-                              {slot.isBlocked ? (
-                                <span className="inline-block rounded-xl bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 border border-red-100">
-                                  🚫 Bloqueado ({slot.blockReason})
-                                </span>
-                              ) : slot.appointment ? (
-                                <div
-                                  onClick={() => openAppointmentDetail(slot.appointment)}
-                                  className="flex flex-col gap-2 rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 cursor-pointer transition hover:bg-sky-100/60 hover:shadow-2xs sm:flex-row sm:items-center sm:justify-between"
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                                      <span className="truncate font-bold text-slate-900 text-sm capitalize">
-                                        {slot.appointment.patients?.full_name || 'Paciente desconocido'}
-                                      </span>
-
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-800">
-                                        {slot.appointment.modalidad === 'domicilio'
-                                          ? `🏠 A Domicilio${slot.appointment.comuna ? ` (${slot.appointment.comuna})` : ''}`
-                                          : '🏥 Presencial'}
-                                      </span>
-
-                                      {slot.appointment.servicio && (
-                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                                          {slot.appointment.servicio}
-                                        </span>
-                                      )}
-
-                                      <span
-                                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
-                                          slot.appointment.status === 'confirmed' || slot.appointment.status === 'confirmado'
-                                            ? 'bg-emerald-100 text-emerald-800'
-                                            : 'bg-amber-100 text-amber-800'
-                                        }`}
-                                      >
-                                        {slot.appointment.status === 'confirmed' || slot.appointment.status === 'confirmado'
-                                          ? 'Confirmada'
-                                          : 'Pendiente'}
-                                      </span>
-                                    </div>
-
-                                    {slot.appointment.modalidad === 'domicilio' && slot.appointment.direccion && (
-                                      <p className="text-xs text-sky-900 font-medium truncate">📍 Dir: {slot.appointment.direccion}</p>
-                                    )}
-
-                                    {slot.appointment.notas && (
-                                      <p className="text-xs text-slate-500 truncate">📝 {slot.appointment.notas}</p>
-                                    )}
-                                  </div>
-
-                                  <div className="flex shrink-0 gap-2 pt-1 sm:pt-0">
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleEditFromDetail(slot.appointment);
-                                      }}
-                                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 shadow-2xs transition hover:bg-sky-50"
-                                    >
-                                      Editar
-                                    </button>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDeleteAppointment(slot.appointment.id);
-                                      }}
-                                      className="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 shadow-2xs transition hover:bg-red-50"
-                                    >
-                                      Cancelar
-                                    </button>
-                                  </div>
+                              <div
+                                onClick={() => openAppointmentDetail(slot.appointment)}
+                                className="min-w-0 flex-1 rounded-xl border border-sky-200/80 bg-sky-50/50 p-3 transition hover:bg-sky-100/60 cursor-pointer"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="truncate text-xs font-extrabold text-slate-900 capitalize sm:text-sm">
+                                    {slot.appointment.patients?.full_name || 'Paciente desconocido'}
+                                  </p>
+                                  <span
+                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                      slot.appointment.status === 'confirmed' || slot.appointment.status === 'confirmado'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {slot.appointment.status === 'confirmed' || slot.appointment.status === 'confirmado'
+                                      ? 'Confirmada'
+                                      : 'Pendiente'}
+                                  </span>
                                 </div>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 border border-emerald-100">
-                                  ✔ Disponible
-                                </span>
-                              )}
-                            </div>
 
-                            {!slot.appointment && !slot.isBlocked && (
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                                  <span className="font-semibold text-sky-800">
+                                    {slot.appointment.modalidad === 'domicilio'
+                                      ? `Domicilio${slot.appointment.comuna ? ` · ${slot.appointment.comuna}` : ''}`
+                                      : 'Consulta'}
+                                  </span>
+                                  {slot.appointment.servicio && (
+                                    <span className="truncate text-slate-500">· {slot.appointment.servicio}</span>
+                                  )}
+                                </div>
+
+                                {slot.appointment.modalidad === 'domicilio' && slot.appointment.direccion && (
+                                  <p className="mt-1 truncate text-[11px] font-medium text-slate-700">
+                                    Dir: {slot.appointment.direccion}
+                                  </p>
+                                )}
+
+                                <div className="mt-2.5 flex items-center gap-2 border-t border-sky-200/60 pt-2">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEditFromDetail(slot.appointment);
+                                    }}
+                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50 cursor-pointer"
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeleteAppointment(slot.appointment.id);
+                                    }}
+                                    className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <span className="ml-auto text-[11px] font-bold text-sky-700">
+                                    Ver ficha →
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-3 py-0.5">
+                              <div className="flex items-center gap-3">
+                                <span className="w-14 shrink-0 font-mono text-xs font-bold text-slate-700 sm:text-sm">
+                                  {slot.time}
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                  Disponible
+                                </span>
+                              </div>
                               <button
                                 onClick={() => openCreateModal(`${selectedDate}T${slot.time}`)}
-                                className="w-full shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-sky-600 hover:text-white sm:w-auto"
+                                className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-sky-600 hover:bg-sky-600 hover:text-white active:scale-95 cursor-pointer"
                               >
-                                Agendar aquí
+                                + Agendar
                               </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
               )}
 
+              {/* VISTA SEMANA */}
               {calendarView === 'week' && (
                 <div>
                   {(() => {
@@ -690,36 +742,54 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                     });
 
                     return (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
                         {weekDays.map((d, index) => {
                           const dateStr = formatLocalDateStr(d);
-                          const dayAppts = appointments.filter(app => formatLocalDateStr(new Date(app.start_time)) === dateStr && app.status !== 'cancelled' && app.status !== 'cancelado');
+                          const dayAppts = appointments.filter(
+                            (app) =>
+                              formatLocalDateStr(new Date(app.start_time)) === dateStr &&
+                              app.status !== 'cancelled' &&
+                              app.status !== 'cancelado'
+                          );
                           const isToday = dateStr === formatLocalDateStr(new Date());
                           return (
-                            <div key={index} className={`flex min-h-[160px] flex-col rounded-xl border p-3 shadow-2xs sm:min-h-[220px] ${isToday ? 'border-sky-300 bg-sky-50/40' : 'border-slate-200 bg-white'}`}>
-                              <div className="mb-2 border-b border-slate-100 pb-2 text-center">
-                                <span className="block text-[11px] font-bold uppercase text-slate-400">{getDayName(d.getDay())}</span>
-                                <span className="text-base font-extrabold text-slate-800">{d.getDate()}</span>
+                            <div
+                              key={index}
+                              className={`flex flex-col rounded-xl border p-3 ${
+                                isToday ? 'border-sky-300 bg-sky-50/40' : 'border-slate-200 bg-white'
+                              }`}
+                            >
+                              <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 lg:flex-col lg:text-center">
+                                <span className="text-[11px] font-bold uppercase text-slate-400">
+                                  {getDayName(d.getDay())}
+                                </span>
+                                <span className="text-sm font-black text-slate-800">{d.getDate()}</span>
                               </div>
-                              <div className="flex-1 space-y-1.5 overflow-y-auto">
-                                {dayAppts.map(app => (
+                              <div className="flex-1 space-y-1.5">
+                                {dayAppts.map((app) => (
                                   <div
                                     key={app.id}
                                     onClick={() => openAppointmentDetail(app)}
-                                    className="cursor-pointer rounded-lg border border-sky-200 bg-sky-50/70 p-2 text-xs transition hover:bg-sky-100"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 text-xs transition hover:bg-sky-100 cursor-pointer lg:block"
                                   >
-                                    <span className="block font-bold text-sky-900">{formatLocalTimeStr(new Date(app.start_time))}</span>
-                                    <span className="truncate block font-semibold text-slate-700">{app.patients?.full_name || 'Paciente'}</span>
+                                    <span className="font-mono font-bold text-sky-900">
+                                      {formatLocalTimeStr(new Date(app.start_time))}
+                                    </span>
+                                    <span className="truncate font-semibold text-slate-700 lg:block">
+                                      {app.patients?.full_name || 'Paciente'}
+                                    </span>
                                   </div>
                                 ))}
-                                {dayAppts.length === 0 && <p className="mt-6 text-center text-xs text-slate-400">Sin citas</p>}
+                                {dayAppts.length === 0 && (
+                                  <p className="py-2 text-center text-[11px] text-slate-400">Sin citas</p>
+                                )}
                               </div>
                               <button
                                 onClick={() => {
                                   setSelectedDate(dateStr);
                                   setCalendarView('day');
                                 }}
-                                className="mt-2 block rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center text-xs font-bold text-sky-700 transition hover:bg-sky-100 cursor-pointer"
+                                className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-center text-xs font-bold text-sky-700 hover:bg-sky-100 cursor-pointer"
                               >
                                 Ver día →
                               </button>
@@ -732,19 +802,35 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                 </div>
               )}
 
+              {/* VISTA MES */}
               {calendarView === 'month' && (
                 <div>
-                  <div className="mb-2 grid grid-cols-7 gap-1 text-center font-bold text-slate-600">
-                    {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => <div key={d} className="text-xs uppercase text-slate-400">{d}</div>)}
-                  </div>
-                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-                    {Array.from({ length: getFirstDayOfMonth(currentDateObj.getFullYear(), currentDateObj.getMonth()) }).map((_, i) => (
-                      <div key={`empty-${i}`} className="h-16 rounded-xl border border-transparent bg-slate-50/40 sm:h-28"></div>
+                  <div className="mb-2 grid grid-cols-7 gap-1 text-center font-bold">
+                    {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, idx) => (
+                      <div key={idx} className="text-[11px] uppercase text-slate-400">
+                        {d}
+                      </div>
                     ))}
-                    {Array.from({ length: getDaysInMonth(currentDateObj.getFullYear(), currentDateObj.getMonth()) }).map((_, i) => {
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                    {Array.from({
+                      length: getFirstDayOfMonth(currentDateObj.getFullYear(), currentDateObj.getMonth()),
+                    }).map((_, i) => (
+                      <div key={`empty-${i}`} className="h-14 rounded-xl bg-slate-50/50 sm:h-24" />
+                    ))}
+                    {Array.from({
+                      length: getDaysInMonth(currentDateObj.getFullYear(), currentDateObj.getMonth()),
+                    }).map((_, i) => {
                       const dayNum = i + 1;
-                      const formattedDate = `${currentDateObj.getFullYear()}-${String(currentDateObj.getMonth() + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                      const dayAppts = appointments.filter(app => formatLocalDateStr(new Date(app.start_time)) === formattedDate && app.status !== 'cancelled' && app.status !== 'cancelado');
+                      const formattedDate = `${currentDateObj.getFullYear()}-${String(
+                        currentDateObj.getMonth() + 1
+                      ).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                      const dayAppts = appointments.filter(
+                        (app) =>
+                          formatLocalDateStr(new Date(app.start_time)) === formattedDate &&
+                          app.status !== 'cancelled' &&
+                          app.status !== 'cancelado'
+                      );
 
                       return (
                         <div
@@ -753,30 +839,36 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                             setSelectedDate(formattedDate);
                             setCalendarView('day');
                           }}
-                          className={`h-16 cursor-pointer overflow-y-auto rounded-xl border p-1.5 transition hover:border-sky-400 sm:h-28 sm:p-2.5 ${selectedDate === formattedDate ? 'border-sky-500 bg-sky-50 shadow-2xs' : 'border-slate-200 bg-white'}`}
+                          className={`flex h-14 cursor-pointer flex-col justify-between rounded-xl border p-1.5 transition hover:border-sky-400 sm:h-24 sm:p-2 ${
+                            selectedDate === formattedDate
+                              ? 'border-sky-500 bg-sky-50'
+                              : 'border-slate-200/80 bg-white'
+                          }`}
                         >
-                          <div className="mb-1 flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-700 sm:text-sm">{dayNum}</span>
-                            {dayAppts.length > 0 && (
-                              <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                {dayAppts.length}
-                              </span>
-                            )}
-                          </div>
-                          <div className="hidden space-y-1 sm:block">
-                            {dayAppts.slice(0, 2).map(app => (
-                              <div
-                                key={app.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openAppointmentDetail(app);
-                                }}
-                                className="truncate rounded-lg bg-sky-100/70 p-1 text-[11px] font-semibold text-sky-900 cursor-pointer transition hover:bg-sky-200"
-                              >
-                                {formatLocalTimeStr(new Date(app.start_time))} - {app.patients?.full_name || 'Paciente'}
+                          <span className="text-xs font-extrabold text-slate-700">{dayNum}</span>
+                          {dayAppts.length > 0 && (
+                            <>
+                              <div className="flex justify-center gap-0.5 sm:hidden">
+                                {dayAppts.slice(0, 3).map((a) => (
+                                  <span key={a.id} className="h-1.5 w-1.5 rounded-full bg-sky-600" />
+                                ))}
                               </div>
-                            ))}
-                          </div>
+                              <div className="hidden space-y-1 sm:block">
+                                {dayAppts.slice(0, 2).map((app) => (
+                                  <div
+                                    key={app.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openAppointmentDetail(app);
+                                    }}
+                                    className="truncate rounded-md bg-sky-100/80 px-1.5 py-0.5 text-[10px] font-bold text-sky-900 hover:bg-sky-200"
+                                  >
+                                    {formatLocalTimeStr(new Date(app.start_time))} {app.patients?.full_name}
+                                  </div>
+                                ))}
+                              </div>
+                            </>
+                          )}
                         </div>
                       );
                     })}
@@ -784,15 +876,21 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                 </div>
               )}
 
+              {/* VISTA AÑO */}
               {calendarView === 'year' && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                   {Array.from({ length: 12 }).map((_, monthIndex) => {
                     const year = currentDateObj.getFullYear();
                     const monthName = new Date(year, monthIndex, 1).toLocaleString('es-ES', { month: 'long' });
 
-                    const monthAppts = appointments.filter(app => {
+                    const monthAppts = appointments.filter((app) => {
                       const appDate = new Date(app.start_time);
-                      return appDate.getFullYear() === year && appDate.getMonth() === monthIndex && app.status !== 'cancelled' && app.status !== 'cancelado';
+                      return (
+                        appDate.getFullYear() === year &&
+                        appDate.getMonth() === monthIndex &&
+                        app.status !== 'cancelled' &&
+                        app.status !== 'cancelado'
+                      );
                     });
 
                     return (
@@ -803,18 +901,18 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                           setCurrentDateObj(d);
                           setCalendarView('month');
                         }}
-                        className="flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition hover:border-sky-500 hover:shadow-sm"
+                        className="flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-sky-500"
                       >
                         <div>
-                          <div className="mb-2 flex items-center justify-between">
-                            <h3 className="font-bold capitalize text-slate-800">{monthName}</h3>
-                            <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{year}</span>
+                          <div className="mb-1 flex items-center justify-between">
+                            <h3 className="text-sm font-extrabold capitalize text-slate-800">{monthName}</h3>
+                            <span className="text-[11px] font-semibold text-slate-400">{year}</span>
                           </div>
-                          <p className="mb-3 text-xs text-slate-500">
+                          <p className="text-xs text-slate-500">
                             {monthAppts.length === 0 ? 'Sin citas' : `${monthAppts.length} cita(s)`}
                           </p>
                         </div>
-                        <span className="text-right text-xs font-bold text-sky-700">Ver mes →</span>
+                        <span className="mt-3 text-right text-xs font-bold text-sky-600">Ver mes →</span>
                       </div>
                     );
                   })}
@@ -825,163 +923,157 @@ export default function Agenda({ session, professionalId, profile: initialProfil
         </div>
       )}
 
-      {/* --- SECCIÓN MEJORADA DE HORARIOS BASE LABORALES --- */}
+      {/* CONFIGURACIÓN DE HORARIOS BASE */}
       {activeTab === 'config' && (
-        <div className="space-y-6">
-          <div className="flex items-center gap-3 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-blue-50/50 p-4 text-xs font-medium text-sky-950 shadow-xs">
-            <span className="text-xl">💡</span>
-            <div>
-              <strong className="block font-bold text-sky-900">Configuración de Jornada Laboral</strong>
-              <span>Los horarios que no registres aquí se mostrarán cerrados/bloqueados automáticamente en la agenda del paciente.</span>
-            </div>
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-sky-200/80 bg-sky-50/70 p-4 text-xs text-sky-950">
+            <strong className="block font-extrabold text-sky-900">Jornada Laboral</strong>
+            <span className="text-sky-800">
+              Los bloques que no registres aquí aparecerán cerrados automáticamente en tu formulario público.
+            </span>
           </div>
 
-          {/* Formulario de Configuración */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 space-y-6">
+          <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-6">
             <div>
-              <h2 className="text-base font-extrabold text-slate-800 sm:text-lg">⚙️ Configurar Nuevos Turnos</h2>
-              <p className="text-xs text-slate-500">Añade rangos de horas o días específicos para construir tu horario semanal.</p>
+              <h2 className="text-base font-extrabold text-slate-900">Configurar Turnos</h2>
+              <p className="text-xs text-slate-500">Define tus días, bloques horarios y duración por atención.</p>
             </div>
 
-            <form onSubmit={handleAddAvailability} className="space-y-5">
-              {/* Opciones de Selección con Selector de Pestañas / Segmented Controls */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {/* Selector 1: Modalidad Días */}
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">
+            <form onSubmit={handleAddAvailability} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                  <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                     1. Selección de Días
                   </span>
-                  <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-200/60 p-1">
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1">
                     <button
                       type="button"
                       onClick={() => setAvailMode('range_days')}
-                      className={`rounded-md py-2 text-xs font-bold transition-all cursor-pointer ${
-                        availMode === 'range_days'
-                          ? 'bg-white text-sky-700 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md py-2 text-xs font-bold transition cursor-pointer ${
+                        availMode === 'range_days' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
                       }`}
                     >
-                      🗓️ Rango de Días
+                      Rango de Días
                     </button>
                     <button
                       type="button"
                       onClick={() => setAvailMode('single_day')}
-                      className={`rounded-md py-2 text-xs font-bold transition-all cursor-pointer ${
-                        availMode === 'single_day'
-                          ? 'bg-white text-sky-700 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md py-2 text-xs font-bold transition cursor-pointer ${
+                        availMode === 'single_day' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
                       }`}
                     >
-                      📌 Día Único
+                      Día Único
                     </button>
                   </div>
                 </div>
 
-                {/* Selector 2: Vigencia */}
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">
-                    2. Vigencia del Horario
+                <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                  <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    2. Vigencia
                   </span>
-                  <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-200/60 p-1">
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1">
                     <button
                       type="button"
                       onClick={() => setNewAvail({ ...newAvail, is_permanent_schedule: true })}
-                      className={`rounded-md py-2 text-xs font-bold transition-all cursor-pointer ${
-                        newAvail.is_permanent_schedule
-                          ? 'bg-white text-sky-700 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md py-2 text-xs font-bold transition cursor-pointer ${
+                        newAvail.is_permanent_schedule ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
                       }`}
                     >
-                      ♾️ Permanente
+                      Permanente
                     </button>
                     <button
                       type="button"
                       onClick={() => setNewAvail({ ...newAvail, is_permanent_schedule: false })}
-                      className={`rounded-md py-2 text-xs font-bold transition-all cursor-pointer ${
-                        !newAvail.is_permanent_schedule
-                          ? 'bg-white text-sky-700 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md py-2 text-xs font-bold transition cursor-pointer ${
+                        !newAvail.is_permanent_schedule ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
                       }`}
                     >
-                      📅 Rango de Fechas
+                      Por Fechas
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Fila de Selección de Días y Tiempos */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-6 items-end pt-1">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
                 {availMode === 'range_days' ? (
                   <>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">Desde el día</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">Desde</label>
                       <select
                         value={newAvail.start_day}
                         onChange={(e) => setNewAvail({ ...newAvail, start_day: Number(e.target.value) })}
-                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition cursor-pointer"
+                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                       >
                         {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                          <option key={d} value={d}>{getDayName(d)}</option>
+                          <option key={d} value={d}>
+                            {getDayName(d)}
+                          </option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">Hasta el día</label>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">Hasta</label>
                       <select
                         value={newAvail.end_day}
                         onChange={(e) => setNewAvail({ ...newAvail, end_day: Number(e.target.value) })}
-                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition cursor-pointer"
+                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                       >
                         {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                          <option key={d} value={d}>{getDayName(d)}</option>
+                          <option key={d} value={d}>
+                            {getDayName(d)}
+                          </option>
                         ))}
                       </select>
                     </div>
                   </>
                 ) : (
-                  <div className="sm:col-span-2">
+                  <div className="col-span-2">
                     <label className="mb-1 block text-xs font-bold text-slate-700">Día de la Semana</label>
                     <select
                       value={newAvail.single_day}
                       onChange={(e) => setNewAvail({ ...newAvail, single_day: Number(e.target.value) })}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition cursor-pointer"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                     >
                       {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                        <option key={d} value={d}>{getDayName(d)}</option>
+                        <option key={d} value={d}>
+                          {getDayName(d)}
+                        </option>
                       ))}
                     </select>
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Hora Inicio</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">Inicio</label>
                   <input
                     type="time"
                     value={newAvail.start_time}
                     onChange={(e) => setNewAvail({ ...newAvail, start_time: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition cursor-pointer"
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Hora Fin</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">Fin</label>
                   <input
                     type="time"
                     value={newAvail.end_time}
                     onChange={(e) => setNewAvail({ ...newAvail, end_time: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition cursor-pointer"
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Duración Cita (min)</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">Cita (min)</label>
                   <input
                     type="number"
                     value={newAvail.slot_duration_minutes}
-                    onChange={(e) => setNewAvail({ ...newAvail, slot_duration_minutes: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition"
+                    onChange={(e) =>
+                      setNewAvail({ ...newAvail, slot_duration_minutes: Number(e.target.value) })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                     step="5"
                     min="5"
                     required
@@ -989,12 +1081,14 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Descanso (min)</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">Pausa (min)</label>
                   <input
                     type="number"
                     value={newAvail.interval_minutes}
-                    onChange={(e) => setNewAvail({ ...newAvail, interval_minutes: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden transition"
+                    onChange={(e) =>
+                      setNewAvail({ ...newAvail, interval_minutes: Number(e.target.value) })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold text-slate-800 sm:text-xs"
                     step="5"
                     min="0"
                   />
@@ -1002,14 +1096,14 @@ export default function Agenda({ session, professionalId, profile: initialProfil
               </div>
 
               {!newAvail.is_permanent_schedule && (
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-700">Vigente Desde</label>
                     <input
                       type="date"
                       value={newAvail.valid_from}
                       onChange={(e) => setNewAvail({ ...newAvail, valid_from: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold cursor-pointer"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                       required
                     />
                   </div>
@@ -1019,7 +1113,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                       type="date"
                       value={newAvail.valid_until}
                       onChange={(e) => setNewAvail({ ...newAvail, valid_until: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold cursor-pointer"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                       required
                     />
                   </div>
@@ -1028,80 +1122,63 @@ export default function Agenda({ session, professionalId, profile: initialProfil
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-sky-600 px-4 py-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-sky-700 cursor-pointer"
+                className="w-full rounded-xl bg-sky-600 px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700 active:scale-[0.99] cursor-pointer"
               >
                 + Añadir Horario a la Agenda
               </button>
             </form>
           </div>
 
-          {/* Tarjetas de Turnos Registrados (Agrupados por Día) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 space-y-4">
+          {/* Turnos activos */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-slate-800">📋 Turnos Activos Configurados</h3>
-                <p className="text-xs text-slate-500">Resumen de horarios en los que tus clientes pueden agendar.</p>
+                <h3 className="text-sm font-extrabold text-slate-900 sm:text-base">Turnos Activos</h3>
+                <p className="text-xs text-slate-500">Horarios abiertos actualmente.</p>
               </div>
-              <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-800">
-                {availability.length} {availability.length === 1 ? 'Turno' : 'Turnos'}
+              <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-800">
+                {availability.length}
               </span>
             </div>
 
             {availability.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-8 text-center text-xs font-medium text-slate-500">
-                Aún no has configurado ningún horario laboral. Agrega uno arriba para abrir tu agenda.
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center text-xs text-slate-500">
+                Aún no has configurado horarios laborales.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {availability
-                  .sort((a, b) => (a.day_of_week === 0 ? 7 : a.day_of_week) - (b.day_of_week === 0 ? 7 : b.day_of_week))
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {[...availability]
+                  .sort(
+                    (a, b) =>
+                      (a.day_of_week === 0 ? 7 : a.day_of_week) -
+                      (b.day_of_week === 0 ? 7 : b.day_of_week)
+                  )
                   .map((av) => (
                     <div
                       key={av.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 transition-all hover:border-sky-300 hover:shadow-2xs"
+                      className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
                     >
                       <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-extrabold text-white capitalize">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-lg bg-sky-600 px-2 py-0.5 text-[11px] font-extrabold capitalize text-white">
                             {getDayName(av.day_of_week)}
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            {av.is_permanent_schedule ? '♾️ Permanente' : '📅 Temporal'}
+                          <span className="font-mono text-sm font-extrabold text-slate-900">
+                            {av.start_time.slice(0, 5)} – {av.end_time.slice(0, 5)}
                           </span>
                         </div>
-
-                        <div className="my-2">
-                          <span className="text-base font-extrabold text-slate-900 font-mono">
-                            {av.start_time.slice(0, 5)} — {av.end_time.slice(0, 5)} hrs
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600 mt-2">
-                          <span className="rounded-md bg-white border border-slate-200 px-2 py-0.5 font-medium">
-                            ⏱️ Citas: {av.slot_duration_minutes} min
-                          </span>
-                          {av.interval_minutes > 0 && (
-                            <span className="rounded-md bg-white border border-slate-200 px-2 py-0.5 font-medium">
-                              ☕ Pausa: {av.interval_minutes} min
-                            </span>
-                          )}
-                        </div>
-
-                        {!av.is_permanent_schedule && av.valid_from && (
-                          <p className="mt-2 text-[11px] font-medium text-amber-700">
-                            Del {av.valid_from} al {av.valid_until}
-                          </p>
-                        )}
+                        <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+                          Citas de {av.slot_duration_minutes} min
+                          {av.interval_minutes > 0 ? ` · Pausa ${av.interval_minutes} min` : ''}
+                        </p>
                       </div>
 
-                      <div className="mt-4 pt-2 border-t border-slate-200/60 flex justify-end">
-                        <button
-                          onClick={() => handleDeleteAvailability(av.id)}
-                          className="rounded-lg px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
-                        >
-                          Eliminar
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => handleDeleteAvailability(av.id)}
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        Quitar
+                      </button>
                     </div>
                   ))}
               </div>
@@ -1110,26 +1187,48 @@ export default function Agenda({ session, professionalId, profile: initialProfil
         </div>
       )}
 
-      {/* Modal de Creación / Edición */}
+      {/* Modal Bottom-Sheet para Crear / Editar Cita */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 sm:pt-16 bg-black/50 backdrop-blur-xs">
-          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
-            <h3 className="mb-4 text-base font-bold text-slate-800">{modalMode === 'create' ? 'Añadir Nueva Cita' : 'Editar Cita'}</h3>
-            <form onSubmit={handleSaveAppointment} className="space-y-3.5">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
 
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-extrabold text-slate-900">
+                {modalMode === 'create' ? 'Nueva Cita' : 'Editar Cita'}
+              </h3>
+              <button
+                onClick={() => setShowModal(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAppointment} className="space-y-3.5">
               {modalMode === 'create' && (
-                <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => setPatientMode('existing')}
-                    className={`flex-1 rounded-lg py-2 transition cursor-pointer ${patientMode === 'existing' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}
+                    className={`rounded-lg py-2 transition cursor-pointer ${
+                      patientMode === 'existing' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
+                    }`}
                   >
                     Paciente existente
                   </button>
                   <button
                     type="button"
                     onClick={() => setPatientMode('new')}
-                    className={`flex-1 rounded-lg py-2 transition cursor-pointer ${patientMode === 'new' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'}`}
+                    className={`rounded-lg py-2 transition cursor-pointer ${
+                      patientMode === 'new' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-600'
+                    }`}
                   >
                     Paciente nuevo
                   </button>
@@ -1138,59 +1237,53 @@ export default function Agenda({ session, professionalId, profile: initialProfil
 
               {patientMode === 'existing' || modalMode === 'edit' ? (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Paciente</label>
-                  <select value={currentAppt.patient_id} onChange={(e) => setCurrentAppt({ ...currentAppt, patient_id: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold cursor-pointer" required>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">Paciente</label>
+                  <select
+                    value={currentAppt.patient_id}
+                    onChange={(e) => setCurrentAppt({ ...currentAppt, patient_id: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
+                    required
+                  >
                     <option value="">-- Elige un paciente --</option>
                     {patients.map((p) => (
-                      <option key={p.id} value={p.id}>{p.full_name}</option>
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
                     ))}
                   </select>
-                  {patients.length === 0 && (
-                    <p className="mt-1 text-xs font-medium text-amber-600">No tienes pacientes registrados aún. Usa "Paciente nuevo".</p>
-                  )}
                 </div>
               ) : (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Nombre completo *</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Nombre completo *</label>
                     <input
                       type="text"
                       value={newPatientData.full_name}
                       onChange={(e) => setNewPatientData({ ...newPatientData, full_name: e.target.value })}
                       placeholder="Ej. Juan Pérez"
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                       required
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Teléfono (opcional)</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Teléfono</label>
                     <input
-                      type="text"
+                      type="tel"
                       value={newPatientData.phone}
                       onChange={(e) => setNewPatientData({ ...newPatientData, phone: e.target.value })}
                       placeholder="+56912345678"
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Correo (opcional)</label>
-                    <input
-                      type="email"
-                      value={newPatientData.email}
-                      onChange={(e) => setNewPatientData({ ...newPatientData, email: e.target.value })}
-                      placeholder="correo@ejemplo.com"
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Servicio</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Servicio</label>
                 <select
                   value={currentAppt.servicio}
                   onChange={(e) => setCurrentAppt({ ...currentAppt, servicio: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold cursor-pointer"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                   required
                 >
                   <option value="">-- Selecciona un servicio --</option>
@@ -1200,67 +1293,68 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                     </option>
                   ))}
                 </select>
-                {serviciosDisponibles.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-600">No hay servicios configurados en tu perfil.</p>
-                )}
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Modalidad de Atención</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Modalidad</label>
                 <div className="grid grid-cols-2 gap-2">
                   {permitePresencial && (
                     <button
                       type="button"
-                      onClick={() => setCurrentAppt({ ...currentAppt, modalidad: 'presencial', comuna: '', direccion: '' })}
-                      className={`rounded-xl border p-2 text-xs font-bold transition cursor-pointer ${
+                      onClick={() =>
+                        setCurrentAppt({ ...currentAppt, modalidad: 'presencial', comuna: '', direccion: '' })
+                      }
+                      className={`rounded-xl border py-2.5 text-xs font-bold transition cursor-pointer ${
                         currentAppt.modalidad === 'presencial'
                           ? 'border-sky-600 bg-sky-50 text-sky-700'
                           : 'border-slate-200 bg-white text-slate-600'
                       }`}
                     >
-                      🏥 Presencial
+                      Presencial
                     </button>
                   )}
                   {permiteDomicilio && (
                     <button
                       type="button"
                       onClick={() => setCurrentAppt({ ...currentAppt, modalidad: 'domicilio' })}
-                      className={`rounded-xl border p-2 text-xs font-bold transition cursor-pointer ${
+                      className={`rounded-xl border py-2.5 text-xs font-bold transition cursor-pointer ${
                         currentAppt.modalidad === 'domicilio'
                           ? 'border-sky-600 bg-sky-50 text-sky-700'
                           : 'border-slate-200 bg-white text-slate-600'
                       }`}
                     >
-                      🏠 A Domicilio
+                      A Domicilio
                     </button>
                   )}
                 </div>
               </div>
 
               {currentAppt.modalidad === 'domicilio' && (
-                <div className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Comuna de Cobertura *</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Comuna *</label>
                     <select
                       value={currentAppt.comuna}
                       onChange={(e) => setCurrentAppt({ ...currentAppt, comuna: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold cursor-pointer"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                       required
                     >
                       <option value="">-- Elige la comuna --</option>
                       {comunasDisponibles.map((c, idx) => (
-                        <option key={idx} value={c}>{c}</option>
+                        <option key={idx} value={c}>
+                          {c}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Dirección Exacta *</label>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Dirección Exacta *</label>
                     <input
                       type="text"
                       value={currentAppt.direccion}
                       onChange={(e) => setCurrentAppt({ ...currentAppt, direccion: e.target.value })}
-                      placeholder="Ej. Av. Vicuña Mackenna 4320, Depto 42"
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold"
+                      placeholder="Ej. Av. Irarrázaval 2401, Depto 42"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                       required
                     />
                   </div>
@@ -1268,40 +1362,54 @@ export default function Agenda({ session, professionalId, profile: initialProfil
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Fecha y Hora</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Fecha y Hora</label>
                 <input
                   type="datetime-local"
                   min={modalMode === 'create' ? getCurrentLocalDateTimeMin() : undefined}
                   value={currentAppt.start_time || ''}
                   onChange={(e) => setCurrentAppt({ ...currentAppt, start_time: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold cursor-pointer"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                   required
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Notas / Recomendaciones adicionales</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Notas adicionales</label>
                 <input
                   type="text"
                   value={currentAppt.notas}
                   onChange={(e) => setCurrentAppt({ ...currentAppt, notas: e.target.value })}
                   placeholder="Ej. Asistir sin esmalte..."
-                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Estado</label>
-                <select value={currentAppt.status} onChange={(e) => setCurrentAppt({ ...currentAppt, status: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-semibold cursor-pointer">
+                <label className="mb-1 block text-xs font-bold text-slate-700">Estado</label>
+                <select
+                  value={currentAppt.status}
+                  onChange={(e) => setCurrentAppt({ ...currentAppt, status: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-base font-semibold sm:text-xs"
+                >
                   <option value="confirmed">Confirmada</option>
                   <option value="pending">Pendiente</option>
                   <option value="cancelled">Cancelada</option>
                 </select>
               </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-3 sm:flex-row sm:justify-end">
-                <button type="button" onClick={() => setShowModal(false)} className="rounded-xl bg-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer transition hover:bg-slate-300">Cancelar</button>
-                <button type="submit" disabled={savingAppt} className="rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60 cursor-pointer transition hover:bg-sky-700">
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 py-3 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAppt}
+                  className="rounded-xl bg-sky-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
+                >
                   {savingAppt ? 'Guardando...' : 'Guardar Cita'}
                 </button>
               </div>
