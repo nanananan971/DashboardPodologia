@@ -1,7 +1,49 @@
 import React from 'react';
 
+function parseNotasReserva(notasRaw = '') {
+  if (!notasRaw || typeof notasRaw !== 'string') {
+    return { parsedName: '', parsedPhone: '', parsedEmail: '', cleanNotas: '' };
+  }
+
+  let parsedName = '';
+  let parsedPhone = '';
+  let parsedEmail = '';
+  const partesLimpias = [];
+
+  const segmentos = notasRaw.split('|').map((s) => s.trim()).filter(Boolean);
+
+  for (const seg of segmentos) {
+    const matchPaciente = seg.match(/^paciente\s*:\s*(.+)$/i);
+    const matchTel = seg.match(/^(?:tel(?:[eé]fono)?|cel|wsp|whatsapp)\s*:\s*(.+)$/i);
+    const matchEmail = seg.match(/^(?:email|correo|mail)\s*:\s*(.+)$/i);
+
+    if (matchPaciente) {
+      parsedName = matchPaciente[1].trim();
+    } else if (matchTel) {
+      parsedPhone = matchTel[1].trim();
+    } else if (matchEmail) {
+      parsedEmail = matchEmail[1].trim();
+    } else {
+      partesLimpias.push(seg);
+    }
+  }
+
+  return {
+    parsedName,
+    parsedPhone,
+    parsedEmail,
+    cleanNotas: partesLimpias.join(' | '),
+  };
+}
+
 export default function CitaDetalleModal({ appointment, onClose, onEdit, onCancelAppointment }) {
   if (!appointment) return null;
+
+  const { parsedName, parsedPhone, parsedEmail, cleanNotas } = parseNotasReserva(appointment.notas);
+
+  const patientName = (appointment.patients?.full_name || parsedName || '').trim();
+  const patientPhone = (appointment.patients?.phone || parsedPhone || '').trim();
+  const patientEmail = (appointment.patients?.email || parsedEmail || '').trim();
 
   const esDomicilio = appointment.modalidad === 'domicilio';
   const comunaNombre = appointment.comuna || '';
@@ -32,19 +74,23 @@ export default function CitaDetalleModal({ appointment, onClose, onEdit, onCance
   };
 
   const handleWspClick = () => {
-    const phone = appointment.patients?.phone || '';
-    if (!phone) {
+    if (!patientPhone) {
       alert('El paciente no tiene un número de teléfono registrado.');
       return;
     }
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    const patientName = appointment.patients?.full_name || 'Paciente';
+    let cleanPhone = patientPhone.replace(/\D/g, '');
+    // Si en Chile ingresan un número móvil de 9 dígitos (ej. 912345678), anteponer código 56
+    if (cleanPhone.length === 9 && cleanPhone.startsWith('9')) {
+      cleanPhone = `56${cleanPhone}`;
+    }
+
+    const nombreSaludo = patientName || 'Paciente';
     const fecha = formatFechaLong(appointment.start_time);
     const hora = formatHora(appointment.start_time);
 
     const mensaje = encodeURIComponent(
-      `Hola ${patientName}, te recordamos tu cita podológica agendada para el ${fecha} a las ${hora} hrs. ¡Te esperamos!`
+      `Hola ${nombreSaludo}, te recordamos tu cita podológica agendada para el ${fecha} a las ${hora} hrs. ¡Te esperamos!`
     );
 
     window.open(`https://wa.me/${cleanPhone}?text=${mensaje}`, '_blank');
@@ -93,19 +139,26 @@ export default function CitaDetalleModal({ appointment, onClose, onEdit, onCance
           <div className="flex items-center justify-between gap-4 py-2.5">
             <span className="shrink-0 font-semibold text-slate-500">Paciente</span>
             <span className="truncate font-extrabold text-slate-900 capitalize">
-              {appointment.patients?.full_name || 'N/A'}
+              {patientName || 'N/A'}
             </span>
           </div>
 
-          {appointment.patients?.phone && (
+          {patientPhone && (
             <div className="flex items-center justify-between py-2.5">
               <span className="font-semibold text-slate-500">Teléfono</span>
               <a
-                href={`tel:${appointment.patients.phone}`}
+                href={`tel:${patientPhone}`}
                 className="font-mono font-bold text-sky-700 underline underline-offset-2"
               >
-                {appointment.patients.phone}
+                {patientPhone}
               </a>
+            </div>
+          )}
+
+          {patientEmail && (
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <span className="shrink-0 font-semibold text-slate-500">Correo</span>
+              <span className="truncate font-semibold text-slate-800">{patientEmail}</span>
             </div>
           )}
 
@@ -148,10 +201,10 @@ export default function CitaDetalleModal({ appointment, onClose, onEdit, onCance
           </div>
         </div>
 
-        {appointment.notas && (
+        {cleanNotas && (
           <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-xs">
             <span className="mb-1 block text-[10px] font-extrabold uppercase text-slate-400">Notas</span>
-            <p className="text-slate-700">{appointment.notas}</p>
+            <p className="text-slate-700">{cleanNotas}</p>
           </div>
         )}
 

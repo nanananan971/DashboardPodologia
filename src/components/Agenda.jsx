@@ -85,7 +85,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
   const fetchProfessionalProfile = async (userId) => {
     const { data, error } = await supabase
       .from('profiles')
-      .select('servicios, modalidades, comunas_cobertura, clinic_name, full_name')
+      .select('servicios, modalidades, comunas_cobertura, clinic_name, full_name, min_booking_hours')
       .eq('id', userId)
       .maybeSingle();
 
@@ -98,6 +98,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
   const comunasDisponibles = Array.isArray(currentProfile?.comunas_cobertura) ? currentProfile.comunas_cobertura : [];
   const permitePresencial = currentProfile?.modalidades?.presencial ?? true;
   const permiteDomicilio = currentProfile?.modalidades?.domicilio ?? false;
+  const minBookingHours = Number(currentProfile?.min_booking_hours ?? 0);
 
   const openAppointmentDetail = (appointment) => setSelectedAppointment(appointment);
 
@@ -178,6 +179,23 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     setSelectedDate(formatLocalDateStr(today));
   };
 
+  const getDurationMinutesFor = (localDateTimeStr) => {
+    const [dateStr, timeStr] = localDateTimeStr.split('T');
+    const dayOfWeek = new Date(dateStr + 'T00:00:00').getDay();
+
+    const matchingAvail = availability.find((a) => {
+      if (a.day_of_week !== dayOfWeek) return false;
+      const t = timeStrToMinutes(timeStr);
+      if (!(t >= timeStrToMinutes(a.start_time) && t < timeStrToMinutes(a.end_time))) return false;
+      if (a.is_permanent_schedule) return true;
+      if (a.valid_from && dateStr < a.valid_from) return false;
+      if (a.valid_until && dateStr > a.valid_until) return false;
+      return true;
+    });
+
+    return matchingAvail?.slot_duration_minutes || 30;
+  };
+
   const generateTimeSlotsForSelectedDate = () => {
     if (!selectedDate) return [];
     const dateObj = new Date(selectedDate + 'T00:00:00');
@@ -192,6 +210,8 @@ export default function Agenda({ session, professionalId, profile: initialProfil
     });
 
     let slots = [];
+    const nowMs = Date.now();
+    const minLeadMs = minBookingHours > 0 ? minBookingHours * 60 * 60 * 1000 : 0;
 
     matchingAvailabilities.forEach((a) => {
       const [sh, sm] = a.start_time.split(':').map(Number);
@@ -209,18 +229,42 @@ export default function Agenda({ session, professionalId, profile: initialProfil
         const timeStr = `${h}:${m}`;
         const slotDateTime = `${selectedDate}T${timeStr}:00`;
 
+        const slotStart = new Date(`${selectedDate}T${timeStr}:00`);
+
         const matchedAppt = appointments.find((app) => {
           if (app.status === 'cancelled' || app.status === 'cancelado') return false;
           return formatLocalDateTimeStr(new Date(app.start_time)) === `${selectedDate}T${timeStr}`;
         });
 
-        const isInsideAvailability = matchingAvailabilities.some((av) => {
+        const isOutsideAvailability = !matchingAvailabilities.some((av) => {
           const t = timeStrToMinutes(timeStr);
           return t >= timeStrToMinutes(av.start_time) && t <= timeStrToMinutes(av.end_time);
         });
 
-        const isBlocked = !isInsideAvailability;
-        const blockReason = isBlocked ? 'Fuera de horario' : '';
+        const isPastSlot = slotStart.getTime() < nowMs;
+        const isInLeadWindow =
+          !matchedAppt &&
+          !isPastSlot &&
+          minLeadMs > 0 &&
+          slotStart.getTime() < nowMs + minLeadMs;
+
+        let isBlocked = false;
+        let blockReason = '';
+        let blockVariant = 'none'; // 'past' | 'lead' | 'outside' | 'none'
+
+        if (isPastSlot && !matchedAppt) {
+          isBlocked = true;
+          blockVariant = 'past';
+          blockReason = 'Hora pasada';
+        } else if (isInLeadWindow) {
+          isBlocked = true;
+          blockVariant = 'lead';
+          blockReason = `Bloqueada por margen (${minBookingHours}h)`;
+        } else if (isOutsideAvailability) {
+          isBlocked = true;
+          blockVariant = 'outside';
+          blockReason = 'Fuera de horario';
+        }
 
         if (!slots.some((s) => s.time === timeStr)) {
           slots.push({
@@ -229,6 +273,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
             appointment: matchedAppt || null,
             isBlocked,
             blockReason,
+            blockVariant,
           });
         }
 
@@ -252,6 +297,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
             appointment: app,
             isBlocked: false,
             blockReason: '',
+            blockVariant: 'none',
           };
         }
       } else {
@@ -261,6 +307,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
           appointment: app,
           isBlocked: false,
           blockReason: '',
+          blockVariant: 'none',
         });
       }
     });
@@ -269,23 +316,6 @@ export default function Agenda({ session, professionalId, profile: initialProfil
   };
 
   const timeSlots = generateTimeSlotsForSelectedDate();
-
-  const getDurationMinutesFor = (localDateTimeStr) => {
-    const [dateStr, timeStr] = localDateTimeStr.split('T');
-    const dayOfWeek = new Date(dateStr + 'T00:00:00').getDay();
-
-    const matchingAvail = availability.find((a) => {
-      if (a.day_of_week !== dayOfWeek) return false;
-      const t = timeStrToMinutes(timeStr);
-      if (!(t >= timeStrToMinutes(a.start_time) && t < timeStrToMinutes(a.end_time))) return false;
-      if (a.is_permanent_schedule) return true;
-      if (a.valid_from && dateStr < a.valid_from) return false;
-      if (a.valid_until && dateStr > a.valid_until) return false;
-      return true;
-    });
-
-    return matchingAvail?.slot_duration_minutes || 30;
-  };
 
   const handleSaveAppointment = async (e) => {
     e.preventDefault();
@@ -585,21 +615,29 @@ export default function Agenda({ session, professionalId, profile: initialProfil
           </div>
 
           {calendarView === 'day' && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
-              <label htmlFor="agenda-date-picker" className="text-xs font-bold text-slate-600">
-                Fecha:
-              </label>
-              <input
-                id="agenda-date-picker"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  setSelectedDate(e.target.value);
-                  setCurrentDateObj(new Date(e.target.value + 'T00:00:00'));
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-base font-semibold text-slate-800 sm:text-xs cursor-pointer"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <label htmlFor="agenda-date-picker" className="text-xs font-bold text-slate-600">
+                  Fecha:
+                </label>
+                <input
+                  id="agenda-date-picker"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setSelectedDate(e.target.value);
+                    setCurrentDateObj(new Date(e.target.value + 'T00:00:00'));
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-base font-semibold text-slate-800 sm:text-xs cursor-pointer"
+                />
+              </div>
+
+              {minBookingHours > 0 && (
+                <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-800">
+                  Margen mínimo: {minBookingHours}h
+                </span>
+              )}
             </div>
           )}
 
@@ -627,8 +665,16 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                               <span className="w-14 shrink-0 font-mono text-xs font-bold text-slate-400">
                                 {slot.time}
                               </span>
-                              <span className="flex-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700">
-                                Bloqueado ({slot.blockReason})
+                              <span
+                                className={`flex-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                                  slot.blockVariant === 'past'
+                                    ? 'bg-slate-100 text-slate-500'
+                                    : slot.blockVariant === 'lead'
+                                    ? 'border border-amber-200/80 bg-amber-50 text-amber-800'
+                                    : 'bg-red-50 text-red-700'
+                                }`}
+                              >
+                                {slot.blockReason}
                               </span>
                             </div>
                           ) : slot.appointment ? (
@@ -701,7 +747,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-between gap-3 py-0.5">
+                            <div className="flex items-center justify-between gap-2 py-0.5">
                               <div className="flex items-center gap-3">
                                 <span className="w-14 shrink-0 font-mono text-xs font-bold text-slate-700 sm:text-sm">
                                   {slot.time}
@@ -712,6 +758,7 @@ export default function Agenda({ session, professionalId, profile: initialProfil
                                 </span>
                               </div>
                               <button
+                                type="button"
                                 onClick={() => openCreateModal(`${selectedDate}T${slot.time}`)}
                                 className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-sky-600 hover:bg-sky-600 hover:text-white active:scale-95 cursor-pointer"
                               >

@@ -7,6 +7,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
   const [professionalName, setProfessionalName] = useState('')
   const [requiereAbono, setRequiereAbono] = useState(false)
   const [montoAbono, setMontoAbono] = useState(5000)
+  const [minBookingHours, setMinBookingHours] = useState(0)
 
   const [servicios, setServicios] = useState([])
   const [nuevoServicioNombre, setNuevoServicioNombre] = useState('')
@@ -36,7 +37,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
     const { data, error } = await supabase
       .from('profiles')
       .select(
-        'clinic_name, full_name, requiere_abono, monto_abono, servicios, modalidades, direccion_consulta, comunas_cobertura, mensaje_bienvenida'
+        'clinic_name, full_name, requiere_abono, monto_abono, min_booking_hours, servicios, modalidades, direccion_consulta, comunas_cobertura, mensaje_bienvenida'
       )
       .eq('id', session.user.id)
       .maybeSingle()
@@ -48,6 +49,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
       setProfessionalName(data.full_name || '')
       setRequiereAbono(Boolean(data.requiere_abono))
       setMontoAbono(data.monto_abono ?? 5000)
+      setMinBookingHours(Number(data.min_booking_hours ?? 0))
       setServicios(Array.isArray(data.servicios) ? data.servicios : [])
       setModalidades(data.modalidades || { presencial: true, domicilio: false })
       setDireccionConsulta(data.direccion_consulta || '')
@@ -115,6 +117,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
   const guardar = async (overrides = {}) => {
     const montoLimpio = Number(overrides.monto_abono ?? montoAbono) || 0
     const abonoActivo = Boolean(overrides.requiere_abono ?? requiereAbono)
+    const margenHorasLimpio = Math.max(0, Number(overrides.min_booking_hours ?? minBookingHours) || 0)
 
     if (abonoActivo && montoLimpio <= 0) {
       setMensaje('Ingresa un monto de abono mayor a $0.')
@@ -130,6 +133,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
       full_name: professionalName.trim() || null,
       requiere_abono: abonoActivo,
       monto_abono: montoLimpio,
+      min_booking_hours: margenHorasLimpio,
       servicios,
       modalidades,
       direccion_consulta: direccionConsulta.trim() || null,
@@ -143,6 +147,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
     if (error) {
       setMensaje('Error al guardar: ' + error.message)
     } else {
+      setMinBookingHours(margenHorasLimpio)
       setMensaje('Cambios guardados con éxito.')
       onProfileSaved?.()
       setTimeout(() => setMensaje(''), 2500)
@@ -163,7 +168,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
     <div className="space-y-5">
       <div>
         <h3 className="text-lg font-extrabold tracking-tight text-slate-900">Configuración</h3>
-        <p className="text-xs text-slate-500">Personaliza tu formulario público de reservas.</p>
+        <p className="text-xs text-slate-500">Personaliza tu formulario público de reservas y reglas de agenda.</p>
       </div>
 
       {mensaje && (
@@ -388,6 +393,42 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
         </button>
       </div>
 
+      {/* Margen de Anticipación para Agendar */}
+      <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-6">
+        <div>
+          <h4 className="text-base font-extrabold text-slate-900">Margen Mínimo de Anticipación</h4>
+          <p className="text-xs text-slate-500">
+            Define con cuántas horas de anticipación mínima debe agendar un paciente. Usa <strong>0</strong> para no aplicar margen.
+          </p>
+        </div>
+
+        <div className="max-w-xs">
+          <label className="mb-1 block text-xs font-bold text-slate-700">Horas mínimas de anticipación</label>
+          <input
+            type="number"
+            min="0"
+            max="168"
+            value={minBookingHours}
+            onChange={(e) => setMinBookingHours(Math.max(0, Number(e.target.value) || 0))}
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-base font-semibold text-slate-800 outline-none focus:border-sky-600 focus:bg-white sm:text-xs"
+          />
+          <p className="mt-1 text-[11px] text-slate-400">
+            {minBookingHours > 0
+              ? `Las horas dentro de las próximas ${minBookingHours}h no estarán disponibles para reservar.`
+              : 'Sin restricción de horas previas.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => guardar()}
+          className="w-full rounded-xl bg-sky-600 px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700 disabled:opacity-60 cursor-pointer sm:w-auto sm:px-5"
+        >
+          {saving ? 'Guardando...' : 'Guardar margen de anticipación'}
+        </button>
+      </div>
+
       {/* Datos de la clínica */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-6">
         <h4 className="text-base font-extrabold text-slate-900">Datos de la Clínica</h4>
@@ -479,7 +520,7 @@ export default function Configuracion({ session, profile, onProfileSaved }) {
         <h4 className="mb-1 text-base font-extrabold text-slate-900">Equipo y Plan</h4>
         <p className="mb-4 text-xs text-slate-500">Gestiona los accesos vinculados a tu clínica.</p>
         {profile ? (
-          <Profesionales profile="{profile}"/>
+          <Profesionales profile={profile} />
         ) : (
           <p className="text-xs text-slate-400">Cargando cuenta...</p>
         )}
